@@ -1,0 +1,20 @@
+# Only the explicit demo package belongs in version control.
+*
+!/.gitignore
+!/.nojekyll
+!/README.md
+!/index.html
+!/src/
+!/src/demo.js
+!/src/terrain.js
+!/src/interface.js
+!/src/model.js
+!/src/sections.js
+!/src/main.js
+!/src/tree.js
+!/src/style.css
+!/assets/
+!/assets/preview.png
+!/tests/
+!/tests/demo.test.cjs
+!/tests/browser.cjs

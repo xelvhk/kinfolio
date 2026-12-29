@@ -1,0 +1,17 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const model = require('../src/model.js')
+const { people, events, media, stories, assets, root } = require('../src/demo.js')
+const family = model(people)
+test('every synthetic record appears on the fan and has a path home', () => {
+  const rows = family.ancestors(root)
+  assert.equal(rows.length, Object.keys(people).length)
+  assert.equal(Math.max(...rows.map((n) => n.level)), 9)
+  for (const n of rows) assert.equal(family.path(root, n.id).length, n.level)
+})
+test('archive and book links are local and complete', () => {
+  assert.ok(stories.length >= 4)
+  for (const r of [...events, ...media, ...stories]) for (const id of r.ids) assert.ok(people[id])
+  for (const story of stories) for (const id of story.items) assert.ok(media.some((m) => m.id === id))
+  for (const m of media) assert.match(assets[m.src], /^data:image\/svg\+xml,/)
+})
