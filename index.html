@@ -3,20 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-  <title>Kinfolio · Вымышленная семейная история</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Kinfolio · История вашей семьи</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/style.css">
 </head>
-<body>
+<body spellcheck="false" translate="no">
+  <input id="ged" type="file" accept=".ged,.gedcom" hidden autocomplete="off">
   <header id="top"></header><main id="stage"></main><footer></footer>
   <dialog id="panel"></dialog><dialog id="modal"></dialog><dialog id="viewer"></dialog>
   <div id="toast" role="status"></div>
   <script src="./src/terrain.js"></script>
+  <script src="./src/cities.js"></script>
+  <script src="./src/gedcom.js"></script>
   <script src="./src/demo.js"></script>
   <script src="./src/model.js"></script>
   <script src="./src/interface.js"></script>
   <script src="./src/tree.js"></script>
   <script src="./src/sections.js"></script>
+  <script src="./src/family.js"></script>
+  <script src="./src/import.js"></script>
   <script src="./src/main.js"></script>
 </body></html>

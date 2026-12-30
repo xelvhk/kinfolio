@@ -1,28 +1,45 @@
 const $ = (q) => document.querySelector(q)
-const { people, events, media, assets, claims } = catalog
-const graph = familyModel(people)
+let people,
+  events,
+  media,
+  assets,
+  claims,
+  graph,
+  catalog,
+  edition,
+  locations,
+  stories,
+  leads,
+  vignette,
+  eventSource
 const stage = $('#stage'),
   topBar = $('#top'),
   bottom = $('footer'),
   panel = $('#panel'),
   modal = $('#modal'),
   viewer = $('#viewer')
-const state = {
-  view: 'tree',
-  root: edition.root,
-  depth: edition.depth,
-  layout: 'fan',
-  person: null,
-  trail: [],
-  archive: 'all',
-  time: 'stories',
-  era: 0,
-  scale: 1,
-  dx: 0,
-  dy: 0,
+const state = {}
+function resetView() {
+  state.resizeObserver?.disconnect()
+  for (const key of Object.keys(state)) delete state[key]
+  Object.assign(state, {
+    view: 'tree',
+    root: edition.root,
+    depth: edition.depth,
+    layout: 'fan',
+    person: null,
+    trail: [],
+    archive: 'all',
+    time: 'stories',
+    era: 0,
+    scale: 1,
+    dx: 0,
+    dy: 0,
+  })
 }
 const titles = { tree: 'Древо', archive: 'Архив', time: 'Хроника', places: 'Места', book: 'Книга' }
 const names = {
+  ...eventLabels,
   BIRT: 'Рождение',
   DEAT: 'Смерть',
   MARR: 'Брак',
@@ -33,6 +50,9 @@ const names = {
   MISS: 'Пропал без вести · версия',
 }
 const paths = {
+  open: 'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',
+  book: 'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M16 16l6 6',
   down: 'm6 9 6 6 6-6',
   plus: 'M4 12h16M12 4v16',
@@ -87,7 +107,20 @@ function date(s) {
   const endings = /^[A-Z]{3} /.test(s)
     ? 'январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'
     : 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'
-  return s.replace(/[A-Z]{3}/g, (m) => endings.split(' ')[months.indexOf(m)] || m)
+  const qualifiers = {
+    ABT: 'около',
+    BEF: 'до',
+    AFT: 'после',
+    BET: 'между',
+    AND: 'и',
+    FROM: 'с',
+    TO: 'по',
+    CAL: 'расчётно',
+    EST: 'примерно',
+  }
+  return s
+    .replace(/\b(?:ABT|BEF|AFT|BET|AND|FROM|TO|CAL|EST)\b/g, (k) => qualifiers[k])
+    .replace(/\b[A-Z]{3}\b/g, (m) => endings.split(' ')[months.indexOf(m)] || m)
 }
 const own = (id) => media.filter((m) => m.ids.includes(id))
 const portrait = (id) => own(id).find((m) => m.portrait && !m.conflict)
@@ -109,7 +142,7 @@ function avatar(id) {
 }
 function personRow(id, sub = '') {
   const p = people[id]
-  return `<button class="row" data-person="${id}">${avatar(id)}<span>${esc(p.name)}<small>${esc([sub, span(p)].filter(Boolean).join(' · ') || '@' + id + '@')}</small></span>${icon('next')}</button>`
+  return `<button class="row" data-person="${id}">${avatar(id)}<span>${esc(p.name)}<small>${esc([sub, span(p)].filter(Boolean).join(' · ') || p.ref || '@' + id + '@')}</small></span>${icon('next')}</button>`
 }
 function photo(m) {
   return `<button ${m.conflict ? 'data-conflict' : ''} data-media="${m.id}" aria-label="${esc(m.title + ' · ' + people[m.ids[0]].name + ' · ' + m.id)}"><img class="${m.region || ''}" alt="" src="${imageOf(m)}"></button>`
@@ -137,7 +170,7 @@ function zoomBar(doc = false) {
   return `<div class="glass zoom">${act(key + 'minus', icon('minus'), 'Уменьшить')}${act(key + 'reset', '100%', 'Вписать в окно', 'percent')}${act(key + 'plus', icon('plus'), 'Увеличить')}</div>`
 }
 function chromeUI(extra = '', center = '') {
-  topBar.innerHTML = `<div class="left">${act('menu', edition.title + ' ' + icon('down'), 'Меню древа', 'brand glass')}</div>${center ? '<div class="center glass">' + center + '</div>' : ''}<div class="right">${act('search', icon('search') + '<span>Поиск</span><kbd>⌘ K</kbd>', 'Поиск по архиву', 'glass search')}${act('new', icon('plus'), 'Добавить запись', 'glass round')}</div>`
+  topBar.innerHTML = `<div class="left">${act('menu', edition.title + ' ' + icon('down'), 'Меню древа', 'brand glass')}${act('leave', icon(edition.imported ? 'close' : 'open'), edition.imported ? 'Закрыть древо' : 'Открыть свой GEDCOM', 'round glass')}</div>${center ? '<div class="center glass">' + center + '</div>' : ''}<div class="right">${act('search', icon('search') + '<span>Поиск</span><kbd>⌘ K</kbd>', 'Поиск по архиву', 'glass search')}${act('new', icon('plus'), 'Добавить запись', 'glass round')}</div>`
   bottom.innerHTML = `<nav class="tabs glass" aria-label="Разделы">${views()}</nav><div class="tools">${extra}${act('full', icon(document.fullscreenElement ? 'fit' : 'focus'), 'Полный экран', 'round glass full')}</div>`
 }
 function pop(title, body) {
@@ -152,7 +185,7 @@ function drawer(title, body) {
 function search() {
   pop(
     'Поиск',
-    `<label class="input">${icon('search')}<input id="query" placeholder="Имя, фамилия, место или год" aria-label="Поиск"></label><div id="results"></div>`,
+    `<label class="input">${icon('search')}<input id="query" autocomplete="off" placeholder="Имя, фамилия, место или год" aria-label="Поиск"></label><div id="results"></div>`,
   )
   $('#query').focus()
   $('#query').oninput = () => {
@@ -163,10 +196,10 @@ function search() {
         const hay = norm(
           [
             p.name,
-            id,
+            p.ref || id,
             p.birth,
             p.death,
-            ...events.filter((e) => e.ids.includes(id)).map((e) => e.place),
+            ...(p.events || events.filter((e) => e.ids.includes(id))).map((e) => e.place),
           ].join(' '),
         )
         return q.every((w) => hay.includes(w.replaceAll('@', '')))
@@ -176,7 +209,11 @@ function search() {
       '<small>Люди · ' +
       matches.length +
       '</small>' +
-      matches.map((id) => personRow(id)).join('') +
+      matches
+        .slice(0, 100)
+        .map((id) => personRow(id))
+        .join('') +
+      (matches.length > 100 ? '<p>Показаны первые 100. Уточните запрос.</p>' : '') +
       (matches.length ? '' : '<p>Совпадений нет. Попробуйте часть фамилии.</p>')
   }
   $('#query').oninput()

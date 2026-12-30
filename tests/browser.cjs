@@ -30,6 +30,130 @@ const { chromium } = require('playwright')
       }
     }
     await page.goto(url)
+    await shot('opening')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot('openingMobile')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    // All assets must already be present. Record even unsuccessful network attempts.
+    const network = []
+    page.on('request', (req) => {
+      if (!req.url().startsWith('data:')) network.push(req.resourceType())
+    })
+    await page.context().setOffline(true)
+    const open = (content) =>
+      page.setInputFiles('#ged', {
+        name: 'example.ged',
+        mimeType: 'text/plain',
+        buffer: Buffer.from(content),
+      })
+    await open('empty file')
+    await page.locator('#status:not(:empty)').waitFor()
+    await open(`0 HEAD
+1 CHAR UTF-8
+0 @P1@ INDI
+1 NAME Нина /ТестоваяЗапись/
+1 NOTE Только для себя
+1 BIRT
+2 DATE 12 MAY 1980
+2 PLAC Москва, Россия
+2 SOUR <img src="https://invalid.invalid/x">
+1 OBJE
+2 FILE https://invalid.invalid/picture.jpg
+0 @P2@ INDI
+1 NAME Отец
+1 BIRT
+2 DATE ABT 1954
+2 PLAC Поле <svg onload="throw 1">
+3 MAP
+4 LATI N56
+4 LONG E40
+0 @P3@ INDI
+1 NAME Мать
+1 RESI
+2 PLAC Загадочное место
+0 @G1@ FAM
+1 HUSB @P2@
+1 WIFE @P3@
+1 CHIL @P1@
+1 MARR
+2 DATE 1975
+0 TRLR`)
+    await click('#suggested button')
+    assert.equal(await page.locator('#fan [data-person]').count(), 3)
+    await click('#fan .hub')
+    await click('#panel [data-act=sources]')
+    assert.equal(await page.locator('#panel img').count(), 0)
+    await click('#panel [data-act=edit]')
+    await page.fill('textarea[name=bio]', 'Пример рассказа')
+    await click('#entry button')
+    await page.keyboard.press('Escape')
+    await click('[data-view=archive]')
+    await page.fill('#filter', 'Только для')
+    assert.equal(await page.locator('#entries .row').count(), 1)
+    await click('[data-view=time]')
+    assert.deepEqual(await page.locator('.event time').allTextContents(), ['1954', '1975', '1980', '—'])
+    await click('[data-view=places]')
+    assert.equal(await page.locator('.pin').count(), 2)
+    await shot('mapImport')
+    await click('[data-act=gazetteer]')
+    await page.locator('#panel .row').filter({ hasText: 'Загадочное' }).click()
+    await click('[data-coord]')
+    await page.fill('#near', 'Казань')
+    await click('#nearby button')
+    assert.ok(await page.inputValue('[name=lat]'))
+    await page.fill('[name=lat]', '57.5')
+    await page.fill('[name=lon]', '39')
+    await click('#coords button')
+    assert.equal(await page.locator('.pin').count(), 3)
+    await click('[data-view=book]')
+    assert.equal(await page.locator('.bio').count(), 3)
+    assert.match(await page.innerText('.draft'), /Пример рассказа/)
+    assert.doesNotMatch(await page.innerText('.draft'), /Только для себя/)
+    await shot('draft')
+    if (process.env.SHOTS) await page.pdf({ path: process.env.SHOTS + '/draft.pdf', preferCSSPageSize: true })
+    await page.check('#withNotes')
+    assert.match(await page.innerText('.draft'), /Только для себя/)
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const view of ['time', 'places', 'archive', 'tree', 'book']) {
+      await click('[data-view=' + view + ']')
+      assert.ok(await page.evaluate(() => document.querySelector('#stage').scrollWidth <= innerWidth), view)
+    }
+    await shot('draftMobile')
+    await click('#top [data-act=leave]')
+    await click('[data-act=welcome]')
+    assert.doesNotMatch(await page.content(), /Только для себя|Пример рассказа|ТестоваяЗапись/)
+    assert.deepEqual(
+      await page.evaluate(() => [
+        localStorage.length,
+        sessionStorage.length,
+        document.querySelector('#ged').files.length,
+      ]),
+      [0, 0, 0],
+    )
+    await page.evaluate(() => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(
+        new File(['0 @a@ INDI\n1 NAME Alpha\n0 @b@ INDI\n1 NAME Beta\n0 TRLR'], 'tree.ged'),
+      )
+      document.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+    })
+    await page.fill('#rootQuery', 'Beta')
+    await click('#roots button')
+    assert.equal(await page.locator('#fan .hub').getAttribute('aria-label'), 'Beta')
+    await click('[data-view=time]')
+    assert.equal(await page.locator('.event').count(), 0)
+    await click('[data-view=places]')
+    assert.equal(await page.locator('.pin').count(), 0)
+    await click('[data-view=book]')
+    assert.equal(await page.locator('.bio').count(), 1)
+    await click('[data-act=everyone]')
+    assert.equal(await page.locator('.bio').count(), 2)
+    assert.equal(await page.isChecked('#withNotes'), false)
+    await click('#top [data-act=leave]')
+    assert.deepEqual(network, [])
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await click('[data-act=demo]')
+
     assert.equal(await page.locator('#fan [data-person]').count(), 616)
     await shot('preview')
     const count = () => page.locator('#fan .tile-words:visible').count()

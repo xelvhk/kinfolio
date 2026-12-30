@@ -1,10 +1,21 @@
-const prefsKey = edition.key
-let changes = {}
-try {
-  changes = JSON.parse(localStorage.getItem(prefsKey) || '{}') || {}
-} catch {}
-const originalNames = Object.fromEntries(Object.entries(people).map(([id, p]) => [id, p.name]))
-const givenNames = Object.fromEntries(Object.entries(people).map(([id, p]) => [id, p.given]))
+let changes = {},
+  originalNames = {},
+  givenNames = {}
+function mount(data, restore = true) {
+  ;({ catalog, edition, locations, stories, leads, vignette, eventSource } = data)
+  ;({ people, events, media, assets, claims } = catalog)
+  graph = familyModel(people)
+  resetView()
+  changes = {}
+  if (restore && !edition.imported) {
+    try {
+      changes = JSON.parse(localStorage.getItem(edition.key) || '{}') || {}
+    } catch {}
+  }
+  originalNames = Object.fromEntries(Object.entries(people).map(([id, p]) => [id, p.name]))
+  givenNames = Object.fromEntries(Object.entries(people).map(([id, p]) => [id, p.given]))
+  applyChanges()
+}
 function applyChanges() {
   for (const [id, p] of Object.entries(people)) {
     const item = changes[id]
@@ -13,10 +24,10 @@ function applyChanges() {
     if (item.name) p.given = p.name.split(' ')[0]
   }
 }
-applyChanges()
 const genericLead =
   'Проверить акт о рождении или крещении. Сверить имена родителей, место и дату. При совпадении имён проверить также запись о браке.'
 function sources(id) {
+  if (edition.imported) return familySources(id)
   const p = people[id],
     facts = claims.filter((c) => c.person_id === id)
   const statuses = {
@@ -54,11 +65,14 @@ function strip(id) {
     ? `<h3>Архив <small>${list.length}</small></h3><div class="strip">${list.map(photo).join('')}</div>`
     : ''
 }
+function familyRef(fid) {
+  return catalog.familyRefs?.get(fid) || '@' + fid + '@'
+}
 function pathTo(id) {
   const links = graph.path(state.root, id)
   return links
     ? personRow(state.root, 'Центр древа') +
-        links.map((l) => personRow(l.id, l.label + ' · ' + l.fid)).join('')
+        links.map((l) => personRow(l.id, l.label + ' · ' + familyRef(l.fid))).join('')
     : '<p>Путь между записями не найден.</p>'
 }
 function kinship(id, path) {
@@ -78,13 +92,13 @@ function profile(id, tab = 'story') {
   const all = events.filter((e) => e.ids.includes(id)).sort((a, b) => eventOrder(a) - eventOrder(b))
   const story = stories.find((s) => s.ids[0] === id) || stories.find((s) => s.ids.includes(id))
   const path = graph.path(state.root, id)
-  const notes = `<p class="personal">${esc(item.notes || 'Здесь можно сохранить семейный рассказ, вопрос к родным или ссылку на архивное дело.')}</p>${act('edit', icon('edit') + 'Изменить заметки', '', 'pill soft')}`
+  const notes = `${p.notes ? `<h3>Из GEDCOM</h3><p class="personal">${esc(p.notes)}</p>` : ''}<p class="personal">${esc(item.notes || 'Здесь можно сохранить семейный рассказ, вопрос к родным или ссылку на архивное дело.')}</p>${act('edit', icon('edit') + 'Изменить заметки', '', 'pill soft')}`
   const family =
     (p.groups[0]?.adopted ? '<p>На веере показана приёмная семья.</p>' : '') +
     (p.groups.length > 1
       ? '<p>Семьи указаны раздельно. Веер строится по первой родительской семье.</p>'
       : '') +
-    relatives.map((l) => personRow(l.id, l.label + ' · @' + l.fid + '@')).join('')
+    relatives.map((l) => personRow(l.id, l.label + ' · ' + familyRef(l.fid))).join('')
   const intro = story
     ? `<p>${story.text[0]}</p><button class="read" data-chapter="${stories.indexOf(story)}">${story.title} ${icon('next')}</button>`
     : ''
@@ -101,7 +115,7 @@ function profile(id, tab = 'story') {
       : '<h3>Близкие</h3>' + family) +
     (leads[id] ? '<h3>Что проверить</h3><p>' + leads[id] + '</p>' : '')
   drawer(
-    '@' + id + '@ · ' + (item.name ? 'Локальная правка' : 'Семейное древо'),
+    (p.ref || '@' + id + '@') + ' · ' + (item.name ? 'Локальная правка' : 'Семейное древо'),
     `<div class="profile">${avatar(id)}<div><h2>${esc(p.name)}</h2><small>${esc([kinship(id, path), span(p) || 'Даты неизвестны'].filter(Boolean).join(' · '))}</small></div></div>
  <div class="actions">${act('center', icon('tree') + 'В центр древа', '', 'black pill')}${act('edit', icon('edit') + 'Изменить', '', 'soft pill')}</div>
  ${tabs({ story: 'История', family: 'Семья', sources: 'Источники', notes: 'Заметки' }, tab)}
@@ -120,10 +134,10 @@ function edit(id) {
   const item = changes[id] || {}
   pop(
     'Запись о человеке',
-    `<form id="entry"><label>Имя в приложении<input name="personName" maxlength="160" required value="${esc(people[id].name)}"></label>
+    `<form id="entry" autocomplete="off"><label>Имя в приложении<input name="personName" maxlength="160" required value="${esc(people[id].name)}"></label>
  <label>Семейная история<textarea name="bio" maxlength="12000">${esc(item.bio)}</textarea></label>
  <label>Личные заметки<textarea name="notes" maxlength="12000">${esc(item.notes)}</textarea></label>
- <small>Правки хранятся в этом браузере для этого файла. Исходное древо останется прежним. Копию можно скачать в меню древа.</small><button class="black pill">Сохранить</button></form>`,
+ <small>${edition.imported ? 'Правки доступны только до закрытия древа или перезагрузки страницы.' : 'Правки хранятся в этом браузере для этого файла.'} Исходное древо останется прежним. Копию можно скачать в меню древа.</small><button class="black pill">Сохранить</button></form>`,
   )
   $('#entry').onsubmit = (e) => {
     e.preventDefault()
@@ -134,11 +148,12 @@ function edit(id) {
       bio: data.get('bio').trim(),
       notes: data.get('notes').trim(),
     }
-    let saved = false
-    try {
-      localStorage.setItem(prefsKey, JSON.stringify(changes))
-      saved = true
-    } catch {}
+    let saved = edition.imported
+    if (!edition.imported)
+      try {
+        localStorage.setItem(edition.key, JSON.stringify(changes))
+        saved = true
+      } catch {}
     people[id].given = givenNames[id]
     applyChanges()
     modal.close()
@@ -157,7 +172,20 @@ function edit(id) {
 function backup() {
   const a = document.createElement('a')
   a.download = 'Семейные записи.json'
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(changes, null, 2)], { type: 'application/json' }))
+  a.href = URL.createObjectURL(
+    new Blob(
+      [
+        JSON.stringify(
+          edition.imported
+            ? Object.entries(changes).map(([id, item]) => ({ ref: people[id].ref, ...item }))
+            : changes,
+          null,
+          2,
+        ),
+      ],
+      { type: 'application/json' },
+    ),
+  )
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
@@ -170,9 +198,9 @@ function visit(kind, ...args) {
 function menu() {
   pop(
     edition.title,
-    `<p>${Object.keys(people).length} человек · ${events.length} событий · архив · ${media.length}</p>
- <small>Выберите человека, затем нажмите «В центр древа».</small>${edition.quick.map((id) => personRow(id)).join('')}
- ${act('search', icon('search') + 'Найти в древе', '', 'row')}${act('research', icon('target') + 'Источники и пробелы на веере ' + (state.research ? '✓' : ''), '', 'row')}
+    `<p>${Object.keys(people).length} человек · ${events.length} событий · мест ${locations.length}</p>
+ ${act('leave', edition.imported ? 'Закрыть древо и очистить данные' : 'Открыть свой GEDCOM', '', 'pill')}<small>Выберите человека, затем нажмите «В центр древа».</small>${edition.quick.map((id) => personRow(id)).join('')}
+ ${act('search', icon('search') + 'Найти в древе', '', 'row')}${edition.imported ? '' : act('research', icon('target') + 'Источники и пробелы на веере ' + (state.research ? '✓' : ''), '', 'row')}
  ${act('backup', icon('download') + 'Скачать мои записи · JSON', '', 'row')}
  <small>${edition.notice}</small>`,
   )
@@ -221,6 +249,21 @@ function magnify(factor, doc = false) {
 }
 viewer.addEventListener('close', () => viewer.classList.remove('immersive'))
 const actions = {
+  chooseFile: () => $('#ged').click(),
+  demo: () => {
+    mount(example())
+    render('tree')
+  },
+  leave,
+  welcome,
+  branch: () => {
+    state.everyone = false
+    render('book')
+  },
+  everyone: () => {
+    state.everyone = true
+    render('book')
+  },
   info: () => viewer.classList.toggle('immersive'),
   search,
   menu,
@@ -304,7 +347,7 @@ const actions = {
   },
 }
 document.addEventListener('fullscreenchange', () => {
-  $('.full').innerHTML = icon(document.fullscreenElement ? 'fit' : 'focus')
+  if ($('.full')) $('.full').innerHTML = icon(document.fullscreenElement ? 'fit' : 'focus')
 })
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button,[data-person],[data-gap]')
@@ -312,6 +355,12 @@ document.addEventListener('click', (e) => {
   const d = el.dataset,
     a = d.act
   if (a === 'close') return el.closest('dialog').close()
+  if (d.start) {
+    edition.quick = [d.start]
+    edition.root = d.start
+    state.root = d.start
+    return render('tree')
+  }
   if (d.person) {
     const pick = el.closest('[data-pick]')
     modal.close()
@@ -322,6 +371,7 @@ document.addEventListener('click', (e) => {
   if (d.gap) return visit('gap', d.gap, +d.side)
   if (d.view) return render(d.view)
   if (d.media) return openMedia(d.media)
+  if (d.coord) return setPoint(+d.coord)
   if (d.place) return visit('place', +d.place)
   if (d.chapter) {
     if (state.view !== 'book' || panel.open || viewer.open) render('book')
@@ -350,6 +400,7 @@ for (const el of [panel, modal]) {
   })
 }
 document.addEventListener('keydown', (e) => {
+  if (state.view === 'welcome') return
   if (viewer.open) {
     if (e.key === 'ArrowRight') actions.next()
     if (e.key === 'ArrowLeft') actions.prev()
@@ -365,4 +416,4 @@ document.addEventListener('keydown', (e) => {
     e.target.closest('.piece').dispatchEvent(new MouseEvent('click', { bubbles: true }))
   }
 })
-render('tree')
+welcome()

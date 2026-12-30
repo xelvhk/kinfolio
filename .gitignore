@@ -1,4 +1,4 @@
-# Only the explicit demo package belongs in version control.
+# Only the explicit application package belongs in version control.
 *
 !/.gitignore
 !/.nojekyll
@@ -18,3 +18,8 @@
 !/tests/
 !/tests/demo.test.cjs
 !/tests/browser.cjs
+!/src/gedcom.js
+!/src/cities.js
+!/src/import.js
+!/src/family.js
+!/tests/gedcom.test.cjs
