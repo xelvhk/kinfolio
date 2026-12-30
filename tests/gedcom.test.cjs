@@ -42,7 +42,7 @@ test('links, sources, dates, places and shared notes', () => {
   assert.equal(familyModel(people).ancestors(root).length, 2)
   assert.equal(events.length, 3)
   assert.equal(events.find((e) => e.type === 'MARR').date, 'ABT 1978')
-  assert.equal(events.find((e) => e.year === 1980).source, 'Опись · 12')
+  assert.equal(events.find((e) => e.year === 1980).source, 'Опись, 12')
   assert.deepEqual(events.find((e) => e.place === 'Точка').point, [-31, -22.5])
 })
 test('untrusted refs stay out of internal keys, cycles terminate', () => {

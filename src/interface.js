@@ -1,17 +1,5 @@
 const $ = (q) => document.querySelector(q)
-let people,
-  events,
-  media,
-  assets,
-  claims,
-  graph,
-  catalog,
-  edition,
-  locations,
-  stories,
-  leads,
-  vignette,
-  eventSource
+let people, events, media, assets, claims, graph, catalog, edition, locations, stories, leads, vignette
 const stage = $('#stage'),
   topBar = $('#top'),
   bottom = $('footer'),
@@ -47,12 +35,10 @@ const names = {
   RESI: 'Проживание',
   DIV: 'Расторжение брака',
   OCCU: 'Занятие',
-  MISS: 'Пропал без вести · версия',
+  MISS: 'Возможно, пропал без вести',
 }
 const paths = {
   open: 'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',
-  book: 'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
-  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M16 16l6 6',
   down: 'm6 9 6 6 6-6',
   plus: 'M4 12h16M12 4v16',
@@ -140,14 +126,22 @@ function avatar(id) {
     ? `<img class="avatar" alt="" src="${imageOf(m)}">`
     : `<span class="avatar">${esc(initials(people[id]))}</span>`
 }
-function personRow(id, sub = '') {
-  const p = people[id]
-  return `<button class="row" data-person="${id}">${avatar(id)}<span>${esc(p.name)}<small>${esc([sub, span(p)].filter(Boolean).join(' · ') || p.ref || '@' + id + '@')}</small></span>${icon('next')}</button>`
+function personRow(id, sub = '', action = 'person') {
+  const p = people[id],
+    years = span(p)
+  const info = [sub, years]
+    .filter(Boolean)
+    .map((value) => '<small>' + esc(value) + '</small>')
+    .join('')
+  const ref = p.ref || '@' + id + '@'
+  return `<button class="row personRow" data-${action}="${id}" title="${esc(action === 'start' && id === edition.root ? 'Больше всего известных предков' : ref)}">${avatar(id)}<span>${esc(p.name)}${info}</span>${icon('next')}</button>`
 }
 function photo(m) {
-  return `<button ${m.conflict ? 'data-conflict' : ''} data-media="${m.id}" aria-label="${esc(m.title + ' · ' + people[m.ids[0]].name + ' · ' + m.id)}"><img class="${m.region || ''}" alt="" src="${imageOf(m)}"></button>`
+  return `<button ${m.conflict ? 'data-conflict' : ''} data-media="${m.id}" aria-label="${esc(m.title + ', ' + people[m.ids[0]].name + ', ' + m.id)}"><img class="${m.region || ''}" alt="" src="${imageOf(m)}"></button>`
 }
 function show(dialog, html, reset = true) {
+  if (dialog !== panel && panel.open) state.returnToPanel = { dialog, scroll: panel.scrollTop }
+  for (const other of [modal, panel, viewer]) if (other !== dialog && other.open) other.close()
   const before = dialog.scrollTop
   dialog.innerHTML = html
   if (!dialog.open) dialog.showModal()
@@ -170,7 +164,7 @@ function zoomBar(doc = false) {
   return `<div class="glass zoom">${act(key + 'minus', icon('minus'), 'Уменьшить')}${act(key + 'reset', '100%', 'Вписать в окно', 'percent')}${act(key + 'plus', icon('plus'), 'Увеличить')}</div>`
 }
 function chromeUI(extra = '', center = '') {
-  topBar.innerHTML = `<div class="left">${act('menu', edition.title + ' ' + icon('down'), 'Меню древа', 'brand glass')}${act('leave', icon(edition.imported ? 'close' : 'open'), edition.imported ? 'Закрыть древо' : 'Открыть свой GEDCOM', 'round glass')}</div>${center ? '<div class="center glass">' + center + '</div>' : ''}<div class="right">${act('search', icon('search') + '<span>Поиск</span><kbd>⌘ K</kbd>', 'Поиск по архиву', 'glass search')}${act('new', icon('plus'), 'Добавить запись', 'glass round')}</div>`
+  topBar.innerHTML = `<div class="left">${act('menu', edition.title + ' ' + icon('down'), 'Меню древа', 'brand glass')}${act('leave', icon(edition.imported ? 'close' : 'open'), edition.imported ? 'Закрыть древо' : 'Открыть свой GEDCOM', 'round glass')}</div>${center ? '<div class="center glass">' + center + '</div>' : ''}<div class="right">${state.view === 'archive' && edition.imported ? '' : act('search', icon('search') + '<span>Поиск</span>', 'Поиск по древу', 'glass search')}${act('new', icon('plus'), 'Добавить запись', 'glass round')}</div>`
   bottom.innerHTML = `<nav class="tabs glass" aria-label="Разделы">${views()}</nav><div class="tools">${extra}${act('full', icon(document.fullscreenElement ? 'fit' : 'focus'), 'Полный экран', 'round glass full')}</div>`
 }
 function pop(title, body) {
@@ -179,7 +173,7 @@ function pop(title, body) {
 function drawer(title, body) {
   show(
     panel,
-    `<div class="bar">${act('back', icon('back'), 'Назад', 'round')}<small>${esc(title)}</small>${closeBtn()}</div><div class="inside">${body}</div>`,
+    `<div class="bar">${state.trail.length > 1 ? act('back', icon('back'), 'Назад', 'round') : ''}<small>${esc(title)}</small>${closeBtn()}</div><div class="inside">${body}</div>`,
   )
 }
 function search() {
@@ -205,16 +199,10 @@ function search() {
         return q.every((w) => hay.includes(w.replaceAll('@', '')))
       })
       .sort((a, b) => people[a].name.localeCompare(people[b].name, 'ru'))
-    $('#results').innerHTML =
-      '<small>Люди · ' +
-      matches.length +
-      '</small>' +
-      matches
-        .slice(0, 100)
-        .map((id) => personRow(id))
-        .join('') +
-      (matches.length > 100 ? '<p>Показаны первые 100. Уточните запрос.</p>' : '') +
-      (matches.length ? '' : '<p>Совпадений нет. Попробуйте часть фамилии.</p>')
+    const results = $('#results')
+    results.innerHTML = matches.length ? '' : '<p>Совпадений нет. Попробуйте часть фамилии.</p>'
+    results.scrollTop = 0
+    appendBatch(results, matches, (id) => personRow(id))
   }
   $('#query').oninput()
 }

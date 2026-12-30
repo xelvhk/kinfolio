@@ -4,11 +4,12 @@ function leave() {
   if (edition.imported && (Object.keys(changes).length || state.adjusted)) {
     pop(
       'Закрыть древо?',
-      `<p>Правки и координаты, введённые в этой вкладке, будут потеряны. Изменения карточек можно скачать отдельно.</p>${act('backup', 'Скачать правки', '', 'soft pill')}${act('welcome', 'Закрыть и очистить', '', 'black pill')}`,
+      `<p>Правки и координаты, введённые в этой вкладке, будут потеряны. ${Object.keys(changes).length ? 'Изменения карточек можно скачать отдельно.' : ''}</p>${Object.keys(changes).length ? act('backup', 'Скачать правки', '', 'soft pill') : ''}${act('welcome', 'Закрыть и очистить', '', 'black pill')}`,
     )
   } else welcome()
 }
 function welcome() {
+  rememberDemo()
   loadSequence++
   for (const dialog of [modal, panel, viewer]) {
     dialog.close()
@@ -24,28 +25,19 @@ function welcome() {
   document.body.dataset.view = state.view = 'welcome'
   const { html, box } = fanTree(graph.ancestors(state.root, 6), 6)
   stage.innerHTML = `<div class="welcome">
- <div class="mast"><span>Kinfolio</span>${act('demo', 'Посмотреть пример' + icon('next'), '', 'pill glass')}</div>
- <div class="hero"><section>
- <h1>История<br><i>вашей семьи</i></h1>
- <p>Откройте родословную из GEDCOM. Изучите веер предков и карту семейных мест. Соберите хронику и распечатайте заготовку книги.</p>
+ <div class="mast"><span>Kinfolio</span>${act('demo', 'Посмотреть пример' + icon('next'), '', 'exampleLink')}</div>
+ <div class="hero">
+ <div class="intro"><h1>Семейное <i>древо</i></h1>
+ <p>Веер предков, хроника, карта и книга для печати из одного файла.</p></div>
+ <div class="specimen" inert aria-hidden="true"><svg viewBox="${box.join(' ')}">${html}</svg></div>
+ <section class="openFile">
  ${act('chooseFile', icon('open') + 'Открыть GEDCOM', '', 'pill start')}
- <small class="drop">или перетащите файл .ged сюда</small>
- <small class="localOnly">${icon('lock')} Файл остаётся на вашем устройстве</small>
+ <p class="privacy">Файл останется на вашем устройстве.</p>
  <div id="status" role="status"></div>
- <details><summary>Как получить файл GEDCOM?</summary><p>В программе, где вы ведёте древо, выберите экспорт в GEDCOM (.ged) и кодировку UTF-8. Максимальный размер файла — 16 МБ.</p>
- <label>Кодировка <select id="charset"><option value="auto">UTF-8 / UTF-16 с BOM</option><option value="windows-1251">Windows-1251</option><option value="windows-1252">Windows-1252</option></select></label></details>
- </section>
- <div class="specimen" inert aria-hidden="true"><svg viewBox="${box.join(' ')}">${html}</svg></div></div>
- <div class="features">${[
-   ['fan', 'Древо', 'Веер предков до 12 поколений'],
-   ['clock', 'Хроника', 'События в порядке дат'],
-   ['pin', 'География', 'Места семьи на карте'],
-   ['book', 'Книга', 'Заготовка для печати и PDF'],
- ]
-   .map(([key, title, desc]) => `<div>${icon(key)}<div><h2>${title}</h2><small>${desc}</small></div></div>`)
-   .join('')}</div>
- <div class="privacy">${icon('lock')}<span>Файл обрабатывается в этой вкладке. Данные не отправляются на сервер и не сохраняются после перезагрузки.</span></div>
- </div>`
+ <details><summary>Как получить GEDCOM?</summary>
+ <p>В программе с вашим древом выберите экспорт в GEDCOM (.ged) и кодировку UTF-8. Откройте файл размером до 16 МБ или перетащите его в окно.</p>
+ <label>Кодировка <select id="charset"><option value="auto">UTF-8 или UTF-16 с BOM</option><option value="windows-1251">Windows-1251</option><option value="windows-1252">Windows-1252</option></select></label></details>
+ </section></div></div>`
   stage.scrollTop = 0
 }
 function familyLocations(events) {
@@ -58,7 +50,7 @@ function familyLocations(events) {
       const detail = e.point
         ? 'Координаты из GEDCOM'
         : point
-          ? 'Примерно · по названию города'
+          ? 'Примерно по названию города'
           : 'Нет координат'
       places.set(key, [e.place, point?.[0], point?.[1], [], detail, 'below'])
     }
@@ -82,34 +74,29 @@ function startFamily(data) {
     locations: places,
     stories: [],
     leads: {},
-    eventSource: (e) => e.source || 'GEDCOM · ' + e.owner,
   })
   state.time = 'events'
   state.view = document.body.dataset.view = 'welcome'
   const ids = Object.keys(people).sort((a, b) => people[a].name.localeCompare(people[b].name, 'ru'))
   stage.innerHTML = `<div class="pickRoot">${act('welcome', icon('back') + 'Закрыть файл', '', 'pill glass')}
- <h1>Кого поставить в центр?</h1>
- <p>Людей — ${ids.length} · Событий — ${events.length} · Мест — ${places.length}</p>
- ${data.missing ? `<p>Не удалось связать записей — ${data.missing}. Проверьте полноту экспорта.</p>` : ''}
- <small>Предложена ветвь с наибольшим числом предков. Центр можно сменить в любой карточке.</small>
- <div id="suggested"></div><label class="input">${icon('search')}<input type="search" autocomplete="off" id="rootQuery" placeholder="Найти по имени, году или ID" aria-label="Найти человека"></label>
+ <h1>Кто будет в центре древа?</h1>
+ ${data.missing ? `<p role="status">Не удалось связать записей — ${data.missing}. Проверьте полноту экспорта.</p>` : ''}
+ <label class="input">${icon('search')}<input type="search" autocomplete="off" id="rootQuery" placeholder="Имя, год или номер записи" aria-label="Найти человека"></label>
+ <div id="suggested">${personRow(data.root, '', 'start')}</div>
  <div id="roots"></div></div>`
-  const row = (id) => personRow(id, people[id].ref).replace('data-person', 'data-start')
-  $('#suggested').innerHTML = row(data.root)
+  const list = $('#roots')
   $('#rootQuery').oninput = () => {
-    const q = norm($('#rootQuery').value).split(/\s+/)
+    const query = norm($('#rootQuery').value)
+    const words = query.split(/\s+/)
+    $('#suggested').hidden = !!query
     const filtered = ids.filter((id) => {
+      if (!query) return id !== data.root
       const p = people[id],
         str = norm([p.name, p.ref, p.birth, p.death].join(' '))
-      return q.every((w) => str.includes(w))
+      return words.every((w) => str.includes(w))
     })
-    $('#roots').innerHTML =
-      filtered.slice(0, 60).map(row).join('') +
-      (filtered.length > 60
-        ? '<p>Уточните запрос, чтобы увидеть остальные записи.</p>'
-        : filtered.length
-          ? ''
-          : '<p>Совпадений нет.</p>')
+    list.innerHTML = query && !filtered.length ? '<p>Совпадений нет.</p>' : ''
+    appendBatch(list, filtered, (id) => personRow(id, '', 'start'))
   }
   $('#rootQuery').oninput()
   stage.scrollTop = 0
@@ -129,7 +116,7 @@ async function loadFamily(file) {
   } catch (error) {
     status.textContent =
       error.constructor === Error ? error.message : 'Не удалось открыть файл. Проверьте экспорт GEDCOM.'
-    $('details').open = true
+    if (seq === loadSequence && status.isConnected) $('.openFile details').open = true
   }
 }
 $('#ged').onchange = (e) => {

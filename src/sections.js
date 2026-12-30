@@ -4,9 +4,9 @@ const shortName = (id) => people[id].given.split(' ')[0] || people[id].name
 const chip = (id) => `<button class="chip" data-person="${id}">${avatar(id)}${esc(shortName(id))}</button>`
 const chips = (ids) => '<div class="chips">' + ids.map(chip).join('') + '</div>'
 const eventDate = (e) => (e.date ? esc(date(e.date)) : 'Без даты')
-const eventTitle = (e) => names[e.type] + (e.value ? ' · «' + esc(e.value) + '»' : '')
+const eventTitle = (e) => names[e.type] + (e.value ? ' «' + esc(e.value) + '»' : '')
 function eventRow(e, showPeople = false) {
-  return `<div class="record"><strong>${eventDate(e)}</strong> · ${eventTitle(e)}${e.place ? '<div>' + esc(e.place) + '</div>' : ''}<small>${esc(eventSource(e))}</small>${showPeople ? e.ids.map((id) => personRow(id)).join('') : ''}</div>`
+  return `<div class="record"><strong>${eventDate(e)}</strong><div>${eventTitle(e)}</div>${e.place ? '<div>' + esc(e.place) + '</div>' : ''}${e.source ? '<small>' + esc(e.source) + '</small>' : ''}${showPeople ? e.ids.map((id) => personRow(id)).join('') : ''}</div>`
 }
 const docZoom = {}
 function openMedia(id) {
@@ -38,7 +38,7 @@ function openMedia(id) {
  <small class="counter">${i + 1}　/　${media.length}</small>${act('prev', icon('back'), 'Предыдущий материал', 'prev round')}${act('next', icon('next'), 'Следующий материал', 'next round')}
  <em>${esc(people[m.ids[0]].name)}</em>${zoomBar(true)}</div>
  <div class="viewer-buttons">${act('info', icon('list'), 'Показать или скрыть описание', 'round')}${closeBtn()}</div>
- <aside><div class="bar"><small>${m.id} · ${m.region ? (m.region === 'upper' ? 'Верхний документ' : 'Нижний документ') : 'Семейный архив'}</small></div>
+ <aside><div class="bar"><small>${m.region ? (m.region === 'upper' ? 'Верхний документ' : 'Нижний документ') : 'Семейный архив'}</small></div>
  <h2>${m.title}</h2><p>${esc(note)}</p>${m.caption ? '<small>' + esc(m.caption) + '</small>' : ''}
  ${detail ? '<details><summary>Чтение документа</summary>' + detail + '</details>' : ''}
  ${chapterLinks ? '<h4>В книге</h4>' + chapterLinks : ''}<h4>${m.conflict ? 'Спорная привязка' : 'Люди'}</h4>${related.map((id) => personRow(id)).join('')}
@@ -49,7 +49,7 @@ function openMedia(id) {
          .filter((other) => m !== other && m.src === other.src)
          .map(
            (other) =>
-             `<button class="row" data-media="${other.id}">${other.id} · ${esc(people[other.ids[0]].name)} ${icon('next')}</button>`,
+             `<button class="row" data-media="${other.id}">${esc(people[other.ids[0]].name)} ${icon('next')}</button>`,
          )
          .join('')
      : ''
@@ -69,7 +69,7 @@ function archive() {
         .sort((a, b) => people[a.ids[0]].name.localeCompare(people[b.ids[0]].name, 'ru'))
         .map(
           (m) =>
-            `<button data-media="${m.id}" class="row"><img class="${m.region || ''}" alt="" src="${imageOf(m)}"><span>${esc(people[m.ids[0]].name)}<small>${m.id} · ${m.title}${m.conflict ? ' · Проверить подпись' : ''}</small></span>${icon('next')}</button>`,
+            `<button data-media="${m.id}" class="row"><img class="${m.region || ''}" alt="" src="${imageOf(m)}"><span>${esc(people[m.ids[0]].name)}<small>${m.title}</small>${m.conflict ? '<small>Проверить подпись</small>' : ''}</span>${icon('next')}</button>`,
         )
         .join('') +
       '</div>'
@@ -84,11 +84,17 @@ function timeline() {
   const items = state.time === 'stories' ? stories : [...events].sort((a, b) => eventOrder(a) - eventOrder(b))
   stage.innerHTML = '<div class="timeline">' + (items.length ? '' : '<h2>В файле нет событий</h2>') + '</div>'
   appendBatch($('.timeline'), items, (s, i) => {
-    const m = s.items ? byItem(s.items[0]) : portrait(s.ids[0])
-    const content = s.items
-      ? `<button data-chapter="${i}"><h2>${s.title}</h2></button><p>${s.text[0]}</p>`
-      : `<small>${eventDate(s)} · ${eventTitle(s)}</small><h2>${s.ids.map((id) => esc(people[id].name)).join(' и ')}</h2><p>${esc(s.place)}</p><small>${esc(eventSource(s))}</small>`
-    return `<article class="event"><time>${s.year || '—'}</time><div class="illustration">${m ? photo(m) : '<span class="monogram">' + esc(initials(people[s.ids[0]])) + '</span>'}</div><div>${content}${chips(s.ids)}</div></article>`
+    if (!s.items) {
+      const rows = s.ids
+        .map(
+          (id) =>
+            `<button data-person="${id}" class="eventPerson">${esc(people[id].name)}${icon('next')}</button>`,
+        )
+        .join('')
+      return `<article class="event life"><time>${eventDate(s)}</time><div><div class="what">${eventTitle(s)}</div>${rows}${s.place ? '<p>' + esc(s.place) + '</p>' : ''}</div></article>`
+    }
+    const m = byItem(s.items[0])
+    return `<article class="event"><time>${s.year}</time><div class="illustration">${photo(m)}</div><div><button data-chapter="${i}"><h2>${s.title}</h2></button><p>${s.text[0]}</p>${chips(s.ids)}</div></article>`
   })
   resizeItems()
 }
@@ -103,15 +109,15 @@ function eventOrder(e) {
 function book() {
   if (edition.imported) return familyBook()
   chromeUI(act('print', icon('print') + 'Печать / PDF', '', 'glass pill'))
-  stage.innerHTML = `<div class="book"><h1>История нашей семьи</h1>${stories
+  stage.innerHTML = `<div class="book"><h1>История нашей семьи</h1><p class="sampleNote">Пример книги о вымышленной семье</p>${stories
     .map(
       (s, i) => `<article id="ch${i}">
- <em>${s.branch} · Глава ${i + 1} · ${s.year}</em><h2>${s.title}</h2>
+ <em>${s.year}</em><h2>${s.title}</h2>
  ${s.text.map((p) => '<p>' + p + '</p>').join('')}${vignette(s)}
  <div class="album">${s.items
    .map((item) => {
      const m = byItem(item)
-     return `<figure>${photo(m)}<figcaption>${m.id} · ${esc(m.region ? m.title : people[m.ids[0]].name)}</figcaption></figure>`
+     return `<figure>${photo(m)}<figcaption>${esc(m.region ? m.title : people[m.ids[0]].name)}</figcaption></figure>`
    })
    .join('')}</div>
  <small>${s.source}</small>${chips(s.ids)}</article>`,
@@ -206,7 +212,7 @@ function places() {
     .map(([title, x, y, re, detail, side], i) => {
       const count = relevant(i).length
       return count && Number.isFinite(x)
-        ? `<button class="pin ${side}" data-place="${i}" title="${esc(title)} · ${esc(detail)}"><b>${count}</b><span>${esc(title.split(',')[0] || title)}</span></button>`
+        ? `<button class="pin ${side}" data-place="${i}" title="${esc(title)} (${esc(detail)})"><b>${count}</b><span>${esc(title.split(',')[0] || title)}</span></button>`
         : ''
     })
     .join('')
@@ -217,7 +223,7 @@ function places() {
         `<text style="font-size:${edition.imported ? box[2] / 88 : 8}px" transform="translate(${project(x, y)})">${esc(s)}</text>`,
     )
     .join('')}</svg>${pins}</div>
- <div class="credit">${act('gazetteer', icon('list') + (edition.imported ? 'На карте · ' + coords.length + ' из ' + locations.length : 'Места и точность'), '', 'glass pill')}<small>Natural Earth</small></div>${pins ? '' : '<div class="empty">' + (locations.length && !coords.length ? act('gazetteer', 'Укажите координаты мест вручную ' + icon('next')) : locations.length ? 'В этот период нет точек на карте' : 'В файле нет мест событий') + '</div>'}`
+ <div class="credit">${act('gazetteer', icon('list') + (edition.imported ? 'Места на карте (' + coords.length + ' из ' + locations.length + ')' : 'Список мест'), '', 'glass pill')}<small>Natural Earth</small></div>${pins ? '' : '<div class="empty">' + (locations.length && !coords.length ? act('gazetteer', 'Указать координаты ' + icon('next')) : locations.length ? 'В этот период нет точек на карте' : 'В файле нет мест событий') + '</div>'}`
   setupCanvas($('.map'), false)
 }
 function repositionPoints() {
@@ -230,29 +236,27 @@ function repositionPoints() {
   }
 }
 function gazetteer() {
-  drawer(
-    'География',
-    `<h2>Места семьи</h2><p>Числа показывают количество событий. ${edition.imported ? 'Приблизительные точки найдены по названию в автономном справочнике. Проверьте совпадение и укажите координаты при необходимости.' : 'Сельские записи сгруппированы по ближайшему ориентиру или административному центру.'} Названия из источника сохранены в карточках.</p><h4>${eras[state.era]}</h4>` +
-      locations
-        .map(([title, x, y, re, detail], i) =>
-          relevant(i).length
-            ? `<button class="row" data-place="${i}"><span>${esc(title)} · ${relevant(i).length}<small>${detail}</small></span>${icon('next')}</button>`
-            : '',
-        )
-        .join('') +
-      '<p>Картографическая основа · Natural Earth 1:50m. Границы даны для общей ориентации.</p>',
+  const rows = locations
+    .map(([title, , , , detail], i) => ({ title, detail, i, count: relevant(i).length }))
+    .filter((row) => row.count)
+  drawer('Места', `<h2>${eras[state.era]}</h2><div id="placesList"></div>`)
+  const list = $('#placesList')
+  if (!rows.length) list.textContent = 'За этот период мест нет.'
+  appendBatch(
+    list,
+    rows,
+    ({ title, detail, i, count }) =>
+      `<button class="row" data-place="${i}"><span>${esc(title)}<small>${esc(detail)}</small></span><span class="placeCount" aria-label="Событий ${count}">${count}</span>${icon('next')}</button>`,
   )
 }
 function place(i) {
   const loc = locations[i]
   drawer(
     eras[state.era],
-    `<h2>${esc(loc[0])}</h2><p>${esc(loc[4])}${Number.isFinite(loc[1]) ? ' · ' + loc[2] + ', ' + loc[1] : ''}</p>${edition.imported ? `<button class="pill soft" data-coord="${i}">${icon('pin')}Указать координаты</button>` : ''}${relevant(
-      i,
-    )
-      .map((e) => eventRow(e, true))
-      .join('')}`,
+    `<h2>${esc(loc[0])}</h2><p>${esc(loc[4])}${Number.isFinite(loc[1]) ? '<small>' + loc[2] + ', ' + loc[1] + '</small>' : ''}</p>
+ ${edition.imported ? `<button class="pill soft" data-coord="${i}">${icon('pin')}${Number.isFinite(loc[1]) ? 'Изменить координаты' : 'Указать координаты'}</button>` : ''}<div id="placeEvents"></div>`,
   )
+  appendBatch($('#placeEvents'), relevant(i), (e) => eventRow({ ...e, place: '' }, true))
 }
 window.addEventListener('resize', () => {
   if ($('.map')) repositionPoints()

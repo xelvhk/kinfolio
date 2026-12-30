@@ -45,12 +45,8 @@ function fanTree(list, levels) {
   const radius = radii[levels]
   const start = -101,
     arc = 202
-  let defs = '',
-    html = ''
-  const both = ['#d7c6a9', '#d2bdba', ...palette]
-  both.forEach((c, i) => {
-    defs += `<radialGradient id="t${i}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${radius}"><stop stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".48"/></radialGradient>`
-  })
+  let html = ''
+  const both = ['#dbcfb9', '#d9c6c1', ...palette]
   const known = new Map(list.map((row) => [row.level + ':' + row.slot, row.id]))
   for (let level = levels - 1; level > 0; level--) {
     const count = 2 ** level,
@@ -67,7 +63,7 @@ function fanTree(list, levels) {
       const radial = angle < 0 ? angle + 90 : angle - 90
       const rot = level < 3 ? 0 : radial
       const d = sector(radii[level], radii[level + 1], a, b)
-      const label = id ? people[id].name : (slot % 2 ? 'Мать' : 'Отец') + ' · ' + people[prev].name
+      const label = id ? people[id].name : (slot % 2 ? 'Мать' : 'Отец') + ', ' + people[prev].name
       const attr = id ? 'data-person="' + id + '"' : 'data-gap="' + prev + '" data-side="' + (slot % 2) + '"'
       let body = id
         ? tileLabel(id, level, rot, level <= 2 ? 49 : level === 3 ? 34 : 0)
@@ -94,13 +90,13 @@ function fanTree(list, levels) {
               : '#807f78'
         body += `<circle r="5" fill="${status}" stroke="white" transform="translate(${polar(59, angle + step * 0.32)})"/>`
       }
-      html += `<g tabindex="0" role="button" aria-label="${esc(label)}" ${attr} data-level="${level}" data-slot="${slot}" class="piece ${id ? '' : 'gap'}"><path d="${d}" fill="url(#t${color})"/><g transform="translate(${polar(mid, angle)})">${body}</g></g>`
+      html += `<g tabindex="0" role="button" aria-label="${esc(label)}" ${attr} data-level="${level}" data-slot="${slot}" class="piece ${id ? '' : 'gap'}"><path d="${d}" fill="${both[color]}" fill-opacity="${Math.max(0.5, 1 - level * 0.065)}"/><g transform="translate(${polar(mid, angle)})">${body}</g></g>`
     }
   }
   const id = state.root
   html += `<g class="piece hub" tabindex="0" role="button" data-person="${id}" aria-label="${esc(people[id].name)}"><circle r="97"/>${tileLabel(id, 0, 0, 70)}</g>`
   return {
-    html: '<defs>' + defs + '</defs>' + html,
+    html,
     box: [-radius - 10, -radius - 10, 2 * radius + 20, radius + Math.max(110, radius * 0.196) + 24],
   }
 }
@@ -133,7 +129,7 @@ function tree() {
   )
   const { html, box } = fan ? fanTree(list, levels) : classicTree(list, levels)
   stage.innerHTML =
-    `<div class="canvas tree"><svg id="fan" class="sheet" viewBox="${box.join(' ')}" aria-label="Предки · ${esc(people[state.root].name)}">${html}</svg></div>` +
+    `<div class="canvas tree"><svg id="fan" class="sheet" viewBox="${box.join(' ')}" aria-label="Предки, ${esc(people[state.root].name)}">${html}</svg></div>` +
     (state.root === edition.root ? '' : act('home', icon('back') + 'К исходному древу', '', 'home glass'))
   if (levels <= 2) $('#fan').classList.add('few')
   if (state.research && fan)
@@ -277,7 +273,7 @@ function treeInteractions() {
       piece.dataset.person && span(people[piece.dataset.person]),
     ]
       .filter(Boolean)
-      .join(' · ')
+      .join(', ')
     tip.style.left =
       Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, e.clientX - tip.offsetWidth / 2)) + 'px'
     tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 14) + 'px'

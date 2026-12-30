@@ -22,7 +22,6 @@ function example() {
     ['Пенза', 45.02, 53.19, /Пенза/, 'центр города', 'below'],
   ]
   const leads = { P18: 'Проверить год на обороте открытки. Последняя цифра стёрлась.' }
-  const eventSource = (e) => 'Вымышленная запись · ' + e.owner
   const stories = [
     {
       year: 1826,
@@ -30,7 +29,7 @@ function example() {
       title: 'Буквы из самшита',
       ids: ['P32'],
       items: ['A1', 'A2'],
-      source: 'Альбом мастерской · листы 1 и 2',
+      source: 'Альбом мастерской, листы 1 и 2',
       text: [
         'В старой мастерской у окна стояла коробка с вырезанными из самшита буквами. На дне умещался весь алфавит, а для буквы «М» понадобился второй ящик.',
         'Мирон печатал на обёртках свою фамилию и имя. Каждый раз приходилось ждать, пока высохнет первая половина оттиска. Однажды он вырезал сразу дюжину одинаковых букв.',
@@ -43,7 +42,7 @@ function example() {
       title: 'Ласточки над рекой',
       ids: ['P8', 'P9'],
       items: ['A3', 'A4'],
-      source: 'Альбом мастерской · листы 3 и 4',
+      source: 'Альбом мастерской, листы 3 и 4',
       text: [
         'Яков рисовал вывески. Дарья вела тетрадь заказов и в свободных углах зарисовывала птиц. Весной 1879 года ласточки заняли целый разворот.',
         'В мае в мастерскую заглянул хозяин книжной лавки. Он хотел заказать большую медную вывеску, но увидел тетрадь и унёс с собой маленький рисунок.',
@@ -56,7 +55,7 @@ function example() {
       title: 'Билет в один конец',
       ids: ['P6', 'P7'],
       items: ['A5', 'A6'],
-      source: 'Дорожный конверт · два вложения',
+      source: 'Дорожный конверт, два вложения',
       text: [
         'Софья сложила билет вчетверо и спрятала между страницами карманного атласа. Напротив Казани карандашом стояла точка. Рядом другой рукой было приписано «жду».',
         'Илья встретил поезд с корзиной яблок. Уже дома обнаружилось, что чемодан с красками остался в вагоне.',
@@ -69,7 +68,7 @@ function example() {
       title: 'Второй этаж',
       ids: ['P2', 'P3'],
       items: ['A7', 'A8'],
-      source: 'Записная книжка · лето 1948 года',
+      source: 'Записная книжка, лето 1948 года',
       text: [
         'Первую общую квартиру Лев и Вера нашли по звуку. Из открытого окна на втором этаже доносился знакомый стук ручного печатного станка.',
         'Комната оказалась крошечной. Лев обмерил её шагами и начертил план прямо на обороте объявления. Вместо стола на плане был широкий подоконник.',
@@ -82,7 +81,7 @@ function example() {
       title: 'Альбом возвращается',
       ids: ['P1', 'P3'],
       items: ['A9', 'A10'],
-      source: 'Опись семейного собрания · 1976',
+      source: 'Опись семейного собрания, 1976',
       text: [
         'Нина получила от матери плоскую коробку, перевязанную синей лентой. Внутри лежали листы разного размера, от билета до большого плана комнаты.',
         'Всю зиму она подбирала для них бумагу и переписывала мамины пометки. Листы держались на уголках, чтобы их можно было вынуть и прочесть оборот.',
@@ -94,7 +93,7 @@ function example() {
     return (
       '<figure class="family-plate"><div>' +
       s.ids.map((id) => `<button data-person="${id}">${esc(people[id].name)}</button>`).join('') +
-      '</div><figcaption>Персонажи семейной хроники · вымышленная история</figcaption></figure>'
+      '</div></figure>'
     )
   }
   function makeDemo() {
@@ -195,7 +194,7 @@ function example() {
       assets[id] = svg(
         width,
         height,
-        `<rect width="100%" height="100%" fill="${['#f1e7cd', '#e5e9dd', '#ecddbe', '#f5edde'][j % 4]}"/><g color="${ink}" stroke="${ink}" fill="none"><rect x="22" y="22" width="596" height="${height - 44}"/><rect x="28" y="28" width="584" height="${height - 56}"/>${art}<circle cx="520" cy="${height - 90}" r="51" opacity=".68" stroke-width="3"/><circle cx="520" cy="${height - 90}" r="43"/></g><g fill="${ink}" font-family="Georgia,serif" text-anchor="middle"><text x="320" y="80" letter-spacing="6" font-size="18">Л И С Т　${j + 1}</text><text x="320" y="145" font-size="42">${title}</text><text x="520" y="${height - 82}" font-size="24">${story.year}</text><text x="150" y="${height - 62}" font-style="italic" font-size="26">М · М</text></g>`,
+        `<rect width="100%" height="100%" fill="${['#f1e7cd', '#e5e9dd', '#ecddbe', '#f5edde'][j % 4]}"/><g color="${ink}" stroke="${ink}" fill="none"><rect x="22" y="22" width="596" height="${height - 44}"/><rect x="28" y="28" width="584" height="${height - 56}"/>${art}<circle cx="520" cy="${height - 90}" r="51" opacity=".68" stroke-width="3"/><circle cx="520" cy="${height - 90}" r="43"/></g><g fill="${ink}" font-family="Georgia,serif" text-anchor="middle"><text x="320" y="80" letter-spacing="6" font-size="18">Л И С Т　${j + 1}</text><text x="320" y="145" font-size="42">${title}</text><text x="520" y="${height - 82}" font-size="24">${story.year}</text><text x="150" y="${height - 62}" font-style="italic" font-size="26">ММ</text></g>`,
       )
       media.push({
         id,
@@ -221,7 +220,7 @@ function example() {
         src: id,
         ids: [who],
         portrait: true,
-        title: 'Силуэт · ' + p.given,
+        title: 'Силуэт, ' + p.given,
         note: 'Условный портрет персонажа, нарисованный для демо.',
       })
     }
@@ -237,6 +236,6 @@ function example() {
     }
   }
   const catalog = makeDemo()
-  return { catalog, edition, stories, locations, leads, vignette, eventSource }
+  return { catalog, edition, stories, locations, leads, vignette }
 }
 if (typeof module !== 'undefined') module.exports = example().catalog

@@ -129,7 +129,7 @@ function parseGedcom(text) {
   function source(node) {
     return many(node, 'SOUR')
       .map((s) =>
-        [reference(one(refs.get(s.value), 'TITL')) || read(s), field(s, 'PAGE')].filter(Boolean).join(' · '),
+        [reference(one(refs.get(s.value), 'TITL')) || read(s), field(s, 'PAGE')].filter(Boolean).join(', '),
       )
       .join(', ')
   }
@@ -197,7 +197,7 @@ function parseGedcom(text) {
       const point = coordinates(field(map, 'LATI'), field(map, 'LONG'))
       const place = read(placeNode) || (point ? point.slice().reverse().join(', ') : '')
       const raw = read(item)
-      const value = [field(item, 'TYPE'), raw === 'Y' ? '' : raw].filter(Boolean).join(' · ')
+      const value = [field(item, 'TYPE'), raw === 'Y' ? '' : raw].filter(Boolean).join(', ')
       const event = {
         ids: participants,
         owner: node.ref || '',
@@ -287,7 +287,6 @@ function parseGedcom(text) {
     events,
     root,
     missing,
-    familyRefs: new Map(families.map((g) => [g.fid, g.ref])),
     media: [],
     assets: {},
     claims: [],

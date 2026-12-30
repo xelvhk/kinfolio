@@ -29,10 +29,26 @@ const { chromium } = require('playwright')
         await page.screenshot({ path: process.env.SHOTS + '/' + label + '.png' })
       }
     }
-    await page.goto(url)
+    await page.goto(url, { timeout: 45000 })
     await shot('opening')
     await page.setViewportSize({ width: 390, height: 844 })
+    assert.equal(await page.locator('.mast').count(), 1)
+    assert.equal(await page.getByText('Посмотреть пример', { exact: true }).count(), 1)
     await shot('openingMobile')
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [768, 1024],
+      [1280, 720],
+    ]) {
+      await page.setViewportSize({ width, height })
+      assert.ok(await page.evaluate(() => document.querySelector('#stage').scrollWidth <= innerWidth))
+      assert.ok(
+        await page.evaluate(
+          () => document.querySelector('[data-act=chooseFile]').getBoundingClientRect().bottom <= innerHeight,
+        ),
+      )
+    }
     await page.setViewportSize({ width: 1440, height: 900 })
     // All assets must already be present. Record even unsuccessful network attempts.
     const network = []
@@ -78,26 +94,46 @@ const { chromium } = require('playwright')
 1 MARR
 2 DATE 1975
 0 TRLR`)
+    await page.waitForSelector('#suggested button')
+    await shot('pickRoot')
+    assert.equal(await page.locator('[data-start]').count(), 3)
+    await page.fill('#rootQuery', 'Нина')
+    assert.equal(await page.locator('[data-start]:visible').count(), 1)
+    await page.fill('#rootQuery', '')
     await click('#suggested button')
     assert.equal(await page.locator('#fan [data-person]').count(), 3)
     await click('#fan .hub')
     await click('#panel [data-act=sources]')
     assert.equal(await page.locator('#panel img').count(), 0)
     await click('#panel [data-act=edit]')
+    assert.equal(await page.locator('dialog[open]').count(), 1)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#panel[open]')
+    assert.equal(await page.locator('#panel [data-act=sources]').getAttribute('aria-pressed'), 'true')
+    await click('#panel [data-act=edit]')
     await page.fill('textarea[name=bio]', 'Пример рассказа')
     await click('#entry button')
     await page.keyboard.press('Escape')
     await click('[data-view=archive]')
+    await shot('directory')
     await page.fill('#filter', 'Только для')
     assert.equal(await page.locator('#entries .row').count(), 1)
     await click('[data-view=time]')
-    assert.deepEqual(await page.locator('.event time').allTextContents(), ['1954', '1975', '1980', '—'])
+    assert.deepEqual(await page.locator('.event time').allTextContents(), [
+      'около 1954',
+      '1975',
+      '12 мая 1980',
+      'Без даты',
+    ])
+    assert.equal((await page.innerText('.timeline')).split('ТестоваяЗапись').length, 2)
+    await shot('chronicle')
     await click('[data-view=places]')
     assert.equal(await page.locator('.pin').count(), 2)
     await shot('mapImport')
     await click('[data-act=gazetteer]')
     await page.locator('#panel .row').filter({ hasText: 'Загадочное' }).click()
     await click('[data-coord]')
+    assert.equal(await page.locator('dialog[open]').count(), 1)
     await page.fill('#near', 'Казань')
     await click('#nearby button')
     assert.ok(await page.inputValue('[name=lat]'))
@@ -119,6 +155,7 @@ const { chromium } = require('playwright')
       assert.ok(await page.evaluate(() => document.querySelector('#stage').scrollWidth <= innerWidth), view)
     }
     await shot('draftMobile')
+    assert.equal(page.url(), url)
     await click('#top [data-act=leave]')
     await click('[data-act=welcome]')
     assert.doesNotMatch(await page.content(), /Только для себя|Пример рассказа|ТестоваяЗапись/)
@@ -169,6 +206,9 @@ const { chromium } = require('playwright')
     await page.keyboard.press('Escape')
     await click('[data-view=archive]')
     await shot('gallery')
+    await click('[data-act=index]')
+    assert.equal(new URL(page.url()).hash, '#demo/archive/index')
+    await click('[data-act=all]')
     await click('[data-media=A1]')
     await click('[data-act=info]')
     assert.ok(await page.locator('#viewer aside').isHidden())
@@ -189,6 +229,12 @@ const { chromium } = require('playwright')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     await shot('mobile')
+    await page.context().setOffline(false)
+    await page.goto(url + '#demo/archive/index', { timeout: 45000 })
+    await page.reload({ timeout: 45000 })
+    assert.equal(await page.locator('[data-act=index]').getAttribute('aria-pressed'), 'true')
+    await click('#top [data-act=leave]')
+    assert.equal(page.url(), url)
     assert.deepEqual(errors, [])
     console.log('Kinfolio · desktop and mobile passed at ' + url)
   } finally {

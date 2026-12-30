@@ -3,7 +3,7 @@ function familySources(id) {
   const p = people[id]
   const sources = [p.source, ...p.events.map((e) => e.source)].filter(Boolean)
   return (
-    `<h3>GEDCOM · ${esc(p.ref)}</h3><p>${esc(originalNames[id])}</p>` +
+    `<p>Запись GEDCOM <code>${esc(p.ref)}</code></p>` +
     ([...new Set(sources)].map((s) => `<div class="record">${esc(s)}</div>`).join('') ||
       '<p>Источники не указаны.</p>')
   )
@@ -11,39 +11,28 @@ function familySources(id) {
 function familyIndex() {
   chromeUI()
   const ids = Object.keys(people).sort((a, b) => people[a].name.localeCompare(people[b].name, 'ru'))
-  stage.innerHTML = `<div class="index directory"><h1>Семейный архив</h1><p>Карточки людей, заметки и источники из GEDCOM. Внешние фотографии и документы не загружаются.</p><label class="input">${icon('search')}<input id="filter" type="search" autocomplete="off" placeholder="Поиск по имени или заметкам" aria-label="Поиск в архиве"></label><div id="entries"></div></div>`
+  stage.innerHTML = `<div class="index directory"><h1>Семейный архив</h1><label class="input">${icon('search')}<input id="filter" type="search" autocomplete="off" placeholder="Поиск по имени или заметкам" aria-label="Поиск в архиве"></label><div id="entries"></div></div>`
   $('#filter').oninput = () => {
     const q = norm($('#filter').value)
     const rows = ids.filter((id) =>
       norm([people[id].name, people[id].notes, changes[id]?.notes, changes[id]?.bio].join(' ')).includes(q),
     )
     const list = $('#entries')
-    list.innerHTML = `<small>Найдено · ${rows.length}</small>`
-    appendBatch(list, rows, (id) =>
-      personRow(
-        id,
-        (
-          changes[id]?.bio ||
-          changes[id]?.notes ||
-          people[id].notes ||
-          people[id].source ||
-          people[id].ref
-        ).slice(0, 100),
-      ),
-    )
+    list.innerHTML = rows.length ? '' : '<p>Совпадений нет.</p>'
+    appendBatch(list, rows, (id) => personRow(id))
   }
   $('#filter').oninput()
 }
 function appendBatch(container, items, markup) {
   let cursor = 0
   function more() {
-    const batch = items.slice(cursor, cursor + 100)
+    const batch = items.slice(cursor, cursor + 30)
     container.insertAdjacentHTML('beforeend', batch.map(markup).join(''))
     cursor += batch.length
     if (cursor < items.length) {
       const btn = document.createElement('button')
       btn.className = 'pill glass'
-      btn.textContent = 'Показать ещё · осталось ' + (items.length - cursor)
+      btn.textContent = 'Показать ещё ' + Math.min(items.length - cursor, 30)
       btn.onclick = () => {
         btn.remove()
         more()
@@ -78,7 +67,7 @@ function biography(id) {
     .sort((a, b) => eventOrder(a) - eventOrder(b))
     .map((e) => {
       const companions = e.ids.filter((other) => other !== id).map((other) => esc(people[other].name))
-      return `<div class="fact"><time>${eventDate(e)}</time><div>${[eventTitle(e), ...companions, esc(e.place)].filter(Boolean).join(' · ')}${e.source ? '<small>' + esc(e.source) + '</small>' : ''}</div></div>`
+      return `<div class="fact"><time>${eventDate(e)}</time><div>${[eventTitle(e), ...companions, esc(e.place)].filter(Boolean).join('<br>')}${e.source ? '<small>' + esc(e.source) + '</small>' : ''}</div></div>`
     })
     .join('')
   const parents = p.groups.map((g) => [g.adopted ? 'Приёмные родители' : 'Родители', g.pair.filter(Boolean)])
@@ -95,7 +84,7 @@ function biography(id) {
     )
     .join('')
   const texts = [item.bio, ...(state.withNotes ? [p.notes, item.notes] : [])].filter(Boolean)
-  return `<section class="bio"><small>${esc(p.ref)}</small><h3>${esc(p.name)}</h3>${links}${facts}
+  return `<section class="bio"><h3>${esc(p.name)}</h3>${links}${facts}
  ${p.source ? '<small>' + esc(p.source) + '</small>' : ''}
  ${texts.map((text) => `<p class="personal">${esc(text)}</p>`).join('')}
  ${!texts.length ? '<div class="writing"><small>Семейные воспоминания</small></div>' : ''}
@@ -103,15 +92,12 @@ function biography(id) {
 }
 function familyBook() {
   chromeUI(act('print', icon('print') + 'Печать / PDF', '', 'glass pill'))
-  const groups = bookGroups(),
-    total = groups.reduce((sum, [, ids]) => sum + ids.length, 0)
-  const heading = state.everyone ? 'Все люди из древа' : 'В центре древа · ' + people[state.root].name
+  const groups = bookGroups()
   stage.innerHTML = `<div class="book draft">
  <div class="bookOptions">${tabs({ branch: 'Предки', everyone: 'Все люди' }, state.everyone ? 'everyone' : 'branch')}
- <label><input id="withNotes" type="checkbox" ${state.withNotes ? 'checked' : ''}> Включить личные заметки из файла и карточек</label>
- <small>Чтобы добавить воспоминания, откройте карточку и заполните поле «Семейная история». Перед печатью проверьте сведения о живых родственниках.</small></div>
- <div class="cover"><em>Семейная летопись</em><h1>История нашей семьи</h1><h2>${esc(heading)}</h2>
- <small>Записей · ${total}${state.everyone ? '' : '　 Поколений · ' + groups.length}</small>
+ <label><input id="withNotes" type="checkbox" ${state.withNotes ? 'checked' : ''}> Добавить личные заметки</label></div>
+ <div class="cover"><h1>История нашей семьи</h1>
+ ${state.everyone ? '' : `<h2>${esc(people[state.root].name)}</h2>`}
  <div class="signature">Составитель</div><div class="signature">Место и год</div></div>
  ${groups.map(([label, ids]) => `<article><em>${label}</em>${ids.map(biography).join('')}</article>`).join('')}
  </div>`
@@ -125,10 +111,10 @@ function setPoint(i) {
   pop(
     'Указать точку',
     `<p>${esc(loc[0])}</p><form id="coords" autocomplete="off">
- <label>Город для ориентира<input type="search" id="near" placeholder="Поиск по справочнику"></label><div id="nearby"></div>
- <label>Широта от −90 до 90<input required name="lat" value="${loc[2] ?? ''}" placeholder="55.75"></label>
- <label>Долгота от −180 до 180<input required name="lon" value="${loc[1] ?? ''}" placeholder="37.62"></label>
- <small>В десятичных градусах. Точка останется только до закрытия древа.</small><p role="alert"></p><button class="black pill">Показать на карте</button></form>`,
+ <label>Город для ориентира<input type="search" id="near"></label><div id="nearby"></div>
+ <label>Широта от −90 до 90<input required name="lat" value="${loc[2] ?? ''}"></label>
+ <label>Долгота от −180 до 180<input required name="lon" value="${loc[1] ?? ''}"></label>
+ <p role="alert"></p><button class="black pill">Показать на карте</button></form>`,
   )
   $('#near').oninput = (e) => {
     const q = norm(e.target.value)
@@ -140,7 +126,7 @@ function setPoint(i) {
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'row'
-      button.textContent = name + ' · ' + lat + ', ' + lon
+      button.innerHTML = `<span>${esc(name)}<small>${lat}, ${lon}</small></span>${icon('next')}`
       button.onclick = () => {
         const fields = $('#coords').elements
         fields.lat.value = lat

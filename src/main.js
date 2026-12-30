@@ -2,7 +2,7 @@ let changes = {},
   originalNames = {},
   givenNames = {}
 function mount(data, restore = true) {
-  ;({ catalog, edition, locations, stories, leads, vignette, eventSource } = data)
+  ;({ catalog, edition, locations, stories, leads, vignette } = data)
   ;({ people, events, media, assets, claims } = catalog)
   graph = familyModel(people)
   resetView()
@@ -49,11 +49,11 @@ function sources(id) {
     : ''
   return (
     `<h3>Что проверить</h3><p>${leads[id] || genericLead}</p><h3>Основания</h3>
- <div class="record">${edition.source} · @${id}@<small>${esc(originalNames[id])} · запись из семейного древа</small>${discrepancy}</div>` +
+ <div class="record">${edition.source} <code>@${id}@</code><small>${esc(originalNames[id])}</small>${discrepancy}</div>` +
     facts
       .map(
         (c) =>
-          `<div class="record"><small>${c.claim_id} · ${statuses[c.assessment] || 'Уточнить'}</small>${esc(c.value)}<small>${esc(c.source)}</small>${/[а-яё]/i.test(c.note) ? '<p>' + esc(c.note) + '</p>' : ''}</div>`,
+          `<div class="record"><small>${statuses[c.assessment] || 'Уточнить'}</small>${esc(c.value)}<small>${esc(c.source)}</small>${/[а-яё]/i.test(c.note) ? '<p>' + esc(c.note) + '</p>' : ''}</div>`,
       )
       .join('') +
     strip(id)
@@ -65,14 +65,10 @@ function strip(id) {
     ? `<h3>Архив <small>${list.length}</small></h3><div class="strip">${list.map(photo).join('')}</div>`
     : ''
 }
-function familyRef(fid) {
-  return catalog.familyRefs?.get(fid) || '@' + fid + '@'
-}
 function pathTo(id) {
   const links = graph.path(state.root, id)
   return links
-    ? personRow(state.root, 'Центр древа') +
-        links.map((l) => personRow(l.id, l.label + ' · ' + familyRef(l.fid))).join('')
+    ? personRow(state.root, 'Центр древа') + links.map((l) => personRow(l.id, l.label)).join('')
     : '<p>Путь между записями не найден.</p>'
 }
 function kinship(id, path) {
@@ -80,7 +76,7 @@ function kinship(id, path) {
   if (path?.length === 1) return path[0].label
   if (!path?.length || !path.every((step) => ['Отец', 'Мать'].includes(step.label))) return ''
   const female = path.at(-1).label === 'Мать'
-  if (path.length > 4) return 'Предок · ' + (path.length + 1) + ' поколение'
+  if (path.length > 4) return 'Предок в поколении ' + (path.length + 1)
   if (path.length === 2) return female ? 'Бабушка' : 'Дедушка'
   return 'Пра' + 'пра'.repeat(path.length - 3) + (female ? 'бабушка' : 'дедушка')
 }
@@ -92,13 +88,17 @@ function profile(id, tab = 'story') {
   const all = events.filter((e) => e.ids.includes(id)).sort((a, b) => eventOrder(a) - eventOrder(b))
   const story = stories.find((s) => s.ids[0] === id) || stories.find((s) => s.ids.includes(id))
   const path = graph.path(state.root, id)
-  const notes = `${p.notes ? `<h3>Из GEDCOM</h3><p class="personal">${esc(p.notes)}</p>` : ''}<p class="personal">${esc(item.notes || 'Здесь можно сохранить семейный рассказ, вопрос к родным или ссылку на архивное дело.')}</p>${act('edit', icon('edit') + 'Изменить заметки', '', 'pill soft')}`
+  const notes =
+    [p.notes, item.notes]
+      .filter(Boolean)
+      .map((t) => `<p class="personal">${esc(t)}</p>`)
+      .join('') || '<p>Здесь можно записать вопросы к родным и сведения об источниках.</p>'
   const family =
     (p.groups[0]?.adopted ? '<p>На веере показана приёмная семья.</p>' : '') +
     (p.groups.length > 1
       ? '<p>Семьи указаны раздельно. Веер строится по первой родительской семье.</p>'
       : '') +
-    relatives.map((l) => personRow(l.id, l.label + ' · ' + familyRef(l.fid))).join('')
+    relatives.map((l) => personRow(l.id, l.label)).join('')
   const intro = story
     ? `<p>${story.text[0]}</p><button class="read" data-chapter="${stories.indexOf(story)}">${story.title} ${icon('next')}</button>`
     : ''
@@ -115,9 +115,12 @@ function profile(id, tab = 'story') {
       : '<h3>Близкие</h3>' + family) +
     (leads[id] ? '<h3>Что проверить</h3><p>' + leads[id] + '</p>' : '')
   drawer(
-    (p.ref || '@' + id + '@') + ' · ' + (item.name ? 'Локальная правка' : 'Семейное древо'),
-    `<div class="profile">${avatar(id)}<div><h2>${esc(p.name)}</h2><small>${esc([kinship(id, path), span(p) || 'Даты неизвестны'].filter(Boolean).join(' · '))}</small></div></div>
- <div class="actions">${act('center', icon('tree') + 'В центр древа', '', 'black pill')}${act('edit', icon('edit') + 'Изменить', '', 'soft pill')}</div>
+    item.name ? 'Имя изменено' : '',
+    `<div class="profile">${avatar(id)}<div><h2>${esc(p.name)}</h2>${[kinship(id, path), span(p)]
+      .filter(Boolean)
+      .map((t) => '<small>' + esc(t) + '</small>')
+      .join('')}</div></div>
+ <div class="actions">${id === state.root && state.view === 'tree' ? '' : act('center', icon('tree') + 'В центр древа', '', 'black pill')}${act('edit', icon('edit') + (tab === 'notes' ? 'Изменить заметки' : 'Изменить карточку'), '', 'soft pill')}</div>
  ${tabs({ story: 'История', family: 'Семья', sources: 'Источники', notes: 'Заметки' }, tab)}
  ${tab === 'story' ? history : tab === 'family' ? family || '<p>Родственные связи не указаны.</p>' : tab === 'sources' ? sources(id) : notes}`,
   )
@@ -137,7 +140,7 @@ function edit(id) {
     `<form id="entry" autocomplete="off"><label>Имя в приложении<input name="personName" maxlength="160" required value="${esc(people[id].name)}"></label>
  <label>Семейная история<textarea name="bio" maxlength="12000">${esc(item.bio)}</textarea></label>
  <label>Личные заметки<textarea name="notes" maxlength="12000">${esc(item.notes)}</textarea></label>
- <small>${edition.imported ? 'Правки доступны только до закрытия древа или перезагрузки страницы.' : 'Правки хранятся в этом браузере для этого файла.'} Исходное древо останется прежним. Копию можно скачать в меню древа.</small><button class="black pill">Сохранить</button></form>`,
+ <small>${edition.imported ? 'Правки доступны только до закрытия древа или перезагрузки страницы.' : 'Правки хранятся в этом браузере для этого файла.'} </small><button class="black pill">Сохранить изменения</button></form>`,
   )
   $('#entry').onsubmit = (e) => {
     e.preventDefault()
@@ -198,15 +201,49 @@ function visit(kind, ...args) {
 function menu() {
   pop(
     edition.title,
-    `<p>${Object.keys(people).length} человек · ${events.length} событий · мест ${locations.length}</p>
- ${act('leave', edition.imported ? 'Закрыть древо и очистить данные' : 'Открыть свой GEDCOM', '', 'pill')}<small>Выберите человека, затем нажмите «В центр древа».</small>${edition.quick.map((id) => personRow(id)).join('')}
- ${act('search', icon('search') + 'Найти в древе', '', 'row')}${edition.imported ? '' : act('research', icon('target') + 'Источники и пробелы на веере ' + (state.research ? '✓' : ''), '', 'row')}
- ${act('backup', icon('download') + 'Скачать мои записи · JSON', '', 'row')}
+    `${edition.quick.map((id) => personRow(id)).join('')}
+ ${edition.imported ? '' : act('research', icon('target') + (state.research ? 'Скрыть пометки на веере' : 'Показать источники и пробелы'), '', 'row')}
+ ${Object.keys(changes).length ? act('backup', icon('download') + 'Скачать правки в JSON', '', 'row') : ''}
+ ${act('leave', edition.imported ? 'Закрыть древо и очистить данные' : 'Открыть свой GEDCOM', '', 'row')}
  <small>${edition.notice}</small>`,
   )
 }
 const screens = { tree, archive, time: timeline, places, book }
+// Only predefined example views can enter the URL. Imported data stays in memory.
+const demoTabs = {
+  tree: ['layout', ['fan', 'classic']],
+  archive: ['archive', ['all', 'index']],
+  time: ['time', ['stories', 'events']],
+  places: ['era', eras.map((_, i) => i)],
+}
+function rememberDemo(view) {
+  const tab = demoTabs[view]
+  const suffix = tab ? '/' + state[tab[0]] : ''
+  const hash = view ? '#demo/' + view + suffix : ''
+  if (location.hash !== hash) history.replaceState(null, '', location.href.split('#')[0] + hash)
+}
+function openRoute() {
+  if (edition?.imported) return
+  const [, view, option] = location.hash.match(/^#demo\/(tree|archive|time|places|book)(?:\/(\w+))?$/) || []
+  if (!view) return welcome()
+  mount(example())
+  const tab = demoTabs[view]
+  if (tab) state[tab[0]] = tab[1].find((value) => String(value) === option) ?? tab[1][0]
+  render(view)
+}
+// Secondary views replace the drawer. Dismissing them restores its content and scroll.
+for (const dialog of [modal, viewer])
+  dialog.addEventListener('close', () => {
+    const resume = state.returnToPanel
+    if (resume?.dialog !== dialog || dialog.open) return
+    delete state.returnToPanel
+    if (panel.open || modal.open || viewer.open) return
+    panel.showModal()
+    panel.scrollTop = resume.scroll
+    if (state.person) focusPiece(state.person)
+  })
 function render(view, keep = false) {
+  delete state.returnToPanel
   panel.close()
   modal.close()
   viewer.close()
@@ -215,6 +252,7 @@ function render(view, keep = false) {
   if (!keep) Object.assign(state, { scale: 1, dx: 0, dy: 0 })
   state.view = view
   document.body.dataset.view = view
+  if (!edition.imported) rememberDemo(view)
   screens[view]()
   stage.scrollTop = 0
 }
@@ -416,4 +454,5 @@ document.addEventListener('keydown', (e) => {
     e.target.closest('.piece').dispatchEvent(new MouseEvent('click', { bubbles: true }))
   }
 })
-welcome()
+window.addEventListener('hashchange', openRoute)
+openRoute()
